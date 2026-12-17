@@ -43,7 +43,7 @@ concurrency:
 
 jobs:
   package:
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
