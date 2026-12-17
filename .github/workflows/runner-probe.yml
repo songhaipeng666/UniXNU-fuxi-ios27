@@ -1,0 +1,13 @@
+name: runner probe
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: runner label to probe
+        type: string
+        default: ubuntu-latest
+jobs:
+  probe:
+    runs-on: ${{ inputs.label }}
+    steps:
+      - run: echo "RUNNER_OK label=${{ inputs.label }}"
