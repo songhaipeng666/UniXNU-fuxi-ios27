@@ -1,0 +1,21 @@
+name: build-shrink
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install aarch64 cross compiler
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-aarch64-linux-gnu
+      - name: Build static helper
+        run: |
+          curl -sSLf -o f2fs-shrink.c https://raw.githubusercontent.com/UniXNU/UniXNU/main/scripts/dual_sys/f2fs-shrink.c
+          aarch64-linux-gnu-gcc -static -O2 -Wall -Wextra -Werror f2fs-shrink.c -o f2fs-shrink
+          file f2fs-shrink
+          ls -l f2fs-shrink
+      - name: Publish helper to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload unixnu-root-relay f2fs-shrink --clobber --repo "$GITHUB_REPOSITORY"
