@@ -1,0 +1,107 @@
+name: artifact-relay
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'slice (release) | oss'
+        required: true
+        default: 'slice'
+      artifact_id:
+        description: 'Source artifact ID'
+        required: false
+        default: '17123257816'
+      total_bytes:
+        description: 'Expected total bytes of the artifact zip'
+        required: false
+        default: '11505023187'
+      chunk_mib:
+        description: 'Slice size in MiB'
+        required: false
+        default: '1900'
+      tag:
+        description: 'Release tag (slice mode)'
+        required: false
+        default: 'unixnu-root-relay'
+
+jobs:
+  slice:
+    if: inputs.mode == 'slice'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Slice artifact to release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          AID: ${{ inputs.artifact_id }}
+          TOTAL: ${{ inputs.total_bytes }}
+          CHUNK_MIB: ${{ inputs.chunk_mib }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          CHUNK=$(( CHUNK_MIB * 1024 * 1024 ))
+          echo "total=$TOTAL chunk=$CHUNK"
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$REPO" --title "unixnu root relay" --notes "Sliced artifact $AID"
+          off=0; n=0
+          while [ "$off" -lt "$TOTAL" ]; do
+            end=$(( off + CHUNK - 1 ))
+            if [ "$end" -ge "$TOTAL" ]; then end=$(( TOTAL - 1 )); fi
+            want=$(( end - off + 1 ))
+            name=$(printf 'slice_%02d' "$n")
+            url=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                    -o /dev/null -w '%{redirect_url}' \
+                    "https://api.github.com/repos/$REPO/actions/artifacts/$AID/zip")
+            echo "== $name bytes=$off-$end want=$want"
+            curl -sSL --fail -H "Range: bytes=$off-$end" -o "$name" "$url"
+            got=$(stat -c %s "$name")
+            if [ "$got" -ne "$want" ]; then echo "SIZE MISMATCH got=$got want=$want"; exit 1; fi
+            echo "  sha256: $(sha256sum "$name" | cut -d' ' -f1)"
+            gh release upload "$TAG" "$name" --repo "$REPO" --clobber
+            rm -f "$name"
+            off=$(( end + 1 )); n=$(( n + 1 ))
+          done
+          echo "SLICE_DONE n=$n"
+
+  oss:
+    if: inputs.mode == 'oss'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Install rclone
+        run: |
+          curl -fsSL https://rclone.org/install.sh | sudo bash
+          rclone version | head -1
+      - name: Stream artifact to OSS/COS
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          AID: ${{ inputs.artifact_id }}
+          RELAY_TYPE: ${{ secrets.RELAY_TYPE }}
+          RELAY_PROVIDER: ${{ secrets.RELAY_PROVIDER }}
+          RELAY_ACCESS_KEY_ID: ${{ secrets.RELAY_ACCESS_KEY_ID }}
+          RELAY_SECRET_ACCESS_KEY: ${{ secrets.RELAY_SECRET_ACCESS_KEY }}
+          RELAY_ENDPOINT: ${{ secrets.RELAY_ENDPOINT }}
+          RELAY_BUCKET: ${{ secrets.RELAY_BUCKET }}
+          RELAY_OBJECT: ${{ secrets.RELAY_OBJECT }}
+        run: |
+          set -euo pipefail
+          export RCLONE_CONFIG_RELAY_TYPE="${RELAY_TYPE:-aliyunoss}"
+          export RCLONE_CONFIG_RELAY_ACCESS_KEY_ID="$RELAY_ACCESS_KEY_ID"
+          export RCLONE_CONFIG_RELAY_SECRET_ACCESS_KEY="$RELAY_SECRET_ACCESS_KEY"
+          export RCLONE_CONFIG_RELAY_ENDPOINT="$RELAY_ENDPOINT"
+          if [ "${RCLONE_CONFIG_RELAY_TYPE}" = "s3" ] && [ -n "${RELAY_PROVIDER:-}" ]; then
+            export RCLONE_CONFIG_RELAY_PROVIDER="$RELAY_PROVIDER"
+          fi
+          U=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                -o /dev/null -w '%{redirect_url}' \
+                "https://api.github.com/repos/$REPO/actions/artifacts/$AID/zip")
+          echo "streaming to relay:${RELAY_BUCKET}/${RELAY_OBJECT}"
+          curl -sSL "$U" | rclone rcat "relay:${RELAY_BUCKET}/${RELAY_OBJECT}" \
+            --s3-chunk-size 50M --s3-upload-concurrency 4 --stats 30s --stats-one-line
+          rclone ls "relay:${RELAY_BUCKET}/${RELAY_OBJECT}" --stats-one-line
+          echo "OSS_DONE"
