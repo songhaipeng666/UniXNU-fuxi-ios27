@@ -343,4 +343,47 @@ static inline void fuxi_camera_fill_bgra(uint8_t *base, size_t stride,
     }
 }
 
+
+/* Phase 1.5 diagnostic overlay: a 16x16 full-white square moving 7px/frame in X and 3px/frame
+ * in Y. The static reference image (front) / royal-blue fill (rear) proves the HAL is wired up;
+ * this marker proves the frame producer is actually live and gives a rough visual fps cue.
+ * This is the single frame-source hook that Phase 2 (qcom,cam-sensor1 / ov32c) will replace.
+ * Pure C so camera_fill_host.c can verify 8-bit, 10-bit and BGRA paths under ASan/UBSan. */
+static inline void fuxi_camera_overlay_moving_marker(uint8_t *y_plane, size_t y_stride,
+                                                     uint8_t *base, size_t stride,
+                                                     uint32_t width, uint32_t height,
+                                                     uint32_t pixfmt, uint64_t frame) {
+    const uint32_t box = 16u;
+    if (width <= box + 8u || height <= box + 8u) return;
+    uint32_t x0 = (uint32_t)((frame * 7u) % (width - box - 8u)) + 4u;
+    uint32_t y0 = (uint32_t)((frame * 3u) % (height - box - 8u)) + 4u;
+    if (y_plane && y_stride >= (size_t)width) {
+        const int ten = fuxi_camera_is_10bit_biplanar(pixfmt);
+        const size_t esz = ten ? 2u : 1u;
+        if (y_stride < (size_t)(x0 + box) * esz) return;
+        for (uint32_t r = 0; r < box; ++r) {
+            uint8_t *row = y_plane + (size_t)(y0 + r) * y_stride;
+            for (uint32_t c = 0; c < box; ++c) {
+                uint8_t *dst = row + (size_t)(x0 + c) * esz;
+                if (ten) {
+                    const uint16_t v = (uint16_t)0xFF00u; /* MSB-aligned 10-bit white */
+                    memcpy(dst, &v, sizeof(v));
+                } else {
+                    *dst = 0xFFu;
+                }
+            }
+        }
+        return;
+    }
+    if (base && pixfmt == FUXI_PIXFMT_BGRA && stride >= (size_t)width * 4u) {
+        for (uint32_t r = 0; r < box; ++r) {
+            uint32_t *row = (uint32_t *)(base + (size_t)(y0 + r) * stride);
+            for (uint32_t c = 0; c < box; ++c) {
+                const uint32_t v = 0xFFFFFFFFu;
+                memcpy(&row[x0 + c], &v, sizeof(v));
+            }
+        }
+    }
+}
+
 #endif /* FUXI_CAMERA_FILL_H */

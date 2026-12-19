@@ -808,11 +808,17 @@ static CVPixelBufferRef fuxi_create_filled_pixel_buffer(FuxiStreamStorage *st,
                     fuxi_camera_fill_nv12(yPlane, yStride, uvPlane, uvStride,
                                           actualW, actualH, actualFmt, st->isFront ? 1 : 0);
                 }
+                fuxi_camera_overlay_moving_marker(yPlane, yStride, NULL, 0,
+                                                  actualW, actualH, actualFmt,
+                                                  __atomic_load_n(&st->framesSent, __ATOMIC_RELAXED));
             } else {
                 uint8_t *base = (uint8_t *)CVPixelBufferGetBaseAddress(pb);
                 size_t stride = CVPixelBufferGetBytesPerRow(pb);
                 if (actualFmt == FUXI_PIXFMT_BGRA && stride >= (size_t)actualW * 4u) {
                     fuxi_camera_fill_bgra(base, stride, actualW, actualH, st->isFront ? 1 : 0);
+                    fuxi_camera_overlay_moving_marker(NULL, 0, base, stride,
+                                                      actualW, actualH, actualFmt,
+                                                      __atomic_load_n(&st->framesSent, __ATOMIC_RELAXED));
                 } else if (base && stride > 0 && actualH > 0) {
                     memset(base, st->isFront ? 0xFF : 0x00, stride * (size_t)actualH);
                 }

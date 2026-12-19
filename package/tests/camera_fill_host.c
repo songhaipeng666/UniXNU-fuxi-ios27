@@ -270,6 +270,87 @@ static void test_front_bgra_image(void) {
     free(buf);
 }
 
+
+static void test_moving_marker_nv12(uint32_t pixfmt, int ten) {
+    const uint32_t w = 64u, h = 48u;
+    const size_t y_stride = 80u;
+    const size_t esz = ten ? 2u : 1u;
+    const size_t n = (size_t)y_stride * h * esz;
+    uint8_t *y = (uint8_t *)malloc(n);
+    assert(y);
+    memset(y, 0x3C, n);
+    fuxi_camera_overlay_moving_marker(y, y_stride * esz, NULL, 0, w, h, pixfmt, 0u);
+    /* frame 0: x0=4, y0=4 -> 16x16 white box */
+    size_t hits = 0;
+    for (uint32_t r = 0; r < h; ++r) {
+        for (uint32_t c = 0; c < w; ++c) {
+            const uint8_t *px = y + (size_t)r * y_stride * esz + (size_t)c * esz;
+            uint16_t v = 0;
+            memcpy(&v, px, esz);
+            int white = ten ? (v == 0xFF00u) : (px[0] == 0xFFu);
+            if (white) {
+                ++hits;
+                assert(c >= 4u && c < 20u && r >= 4u && r < 20u);
+            }
+        }
+    }
+    assert(hits == 256u);
+    /* frame 1 must have moved (7px in x, 3px in y) */
+    memset(y, 0x3C, n);
+    fuxi_camera_overlay_moving_marker(y, y_stride * esz, NULL, 0, w, h, pixfmt, 1u);
+    size_t moved = 0;
+    for (uint32_t r = 0; r < h; ++r) {
+        for (uint32_t c = 0; c < w; ++c) {
+            const uint8_t *px = y + (size_t)r * y_stride * esz + (size_t)c * esz;
+            uint16_t v = 0;
+            memcpy(&v, px, esz);
+            int white = ten ? (v == 0xFF00u) : (px[0] == 0xFFu);
+            if (white) {
+                ++moved;
+                assert(c >= 11u && c < 27u && r >= 7u && r < 23u);
+            }
+        }
+    }
+    assert(moved == 256u);
+    /* padded guard bytes must stay untouched */
+    for (uint32_t r = 0; r < h; ++r) {
+        for (size_t c = (size_t)w * esz; c < (size_t)y_stride * esz; ++c) {
+            assert(y[(size_t)r * y_stride * esz + c] == 0x3C);
+        }
+    }
+    free(y);
+}
+
+static void test_moving_marker_bgra(void) {
+    const uint32_t w = 64u, h = 48u;
+    const size_t stride = 80u * 4u;
+    uint8_t *buf = (uint8_t *)malloc(stride * h);
+    assert(buf);
+    memset(buf, 0x3C, stride * h);
+    fuxi_camera_overlay_moving_marker(NULL, 0, buf, stride, w, h, FUXI_PIXFMT_BGRA, 0u);
+    size_t hits = 0;
+    for (uint32_t r = 0; r < h; ++r) {
+        uint32_t *row = (uint32_t *)(buf + (size_t)r * stride);
+        for (uint32_t c = 0; c < w; ++c) {
+            if (row[c] == 0xFFFFFFFFu) {
+                ++hits;
+                assert(c >= 4u && c < 20u && r >= 4u && r < 20u);
+            }
+        }
+        for (size_t c = (size_t)w * 4u; c < stride; ++c) {
+            assert(buf[(size_t)r * stride + c] == 0x3C);
+        }
+    }
+    assert(hits == 256u);
+    free(buf);
+}
+
+static void test_moving_marker_tiny(void) {
+    uint8_t buf[8] = {0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A};
+    fuxi_camera_overlay_moving_marker(buf, 4u, NULL, 0, 8u, 2u, FUXI_PIXFMT_420F, 3u);
+    for (int i = 0; i < 8; ++i) assert(buf[i] == 0x5A);
+}
+
 int main(void) {
     test_abi_offsets();
     test_front_nv12_image(FUXI_PIXFMT_420F, 64, 48);
@@ -285,6 +366,10 @@ int main(void) {
     test_nv12_10bit_fill(FUXI_PIXFMT_X422, 0, 0x5C00u, 0xDC00u, 0x5A00u);
     test_front_bgra_image();
     test_bgra_fill(0, 0xFF1E64E6u);
-    printf("PASS: camera_fill_host (NV12/422 8/10-bit 420f/420v/x420/xf20/x422 + BGRA + front image + 24A446 vtable offsets)\n");
+    test_moving_marker_nv12(FUXI_PIXFMT_420F, 0);
+    test_moving_marker_nv12(FUXI_PIXFMT_X420, 1);
+    test_moving_marker_bgra();
+    test_moving_marker_tiny();
+    printf("PASS: camera_fill_host (NV12/422 8/10-bit 420f/420v/x420/xf20/x422 + BGRA + front image + moving marker + 24A446 vtable offsets)\n");
     return 0;
 }
