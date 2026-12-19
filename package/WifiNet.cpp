@@ -1625,7 +1625,10 @@ void autoJoin(void *, wait_result_t) {
     while (i < length && file[i] != '\n') ++i; ++i; o = 0;
     while (i < length && file[i] != '\n' && o < 64) psk[o++] = static_cast<char>(file[i++]); }
   const bool hasPsk = psk[0] != 0; const size_t sl = strlen(ssid), pl = strlen(psk);
-  uint32_t mode = 0; PE_parse_boot_argn("wifi-aj", &mode, sizeof mode);
+  // Default to the unattended mode: join.txt is the only thing that can arm this thread,
+  // so starting it unconditionally costs one empty check when no network file was staged.
+  // wifi-aj=0 disables it explicitly; wifi-aj=1 allows wifid to take over immediately.
+  uint32_t mode = 2; PE_parse_boot_argn("wifi-aj", &mode, sizeof mode);
   const bool keep = mode == 2;
   state_lock();
   gSm.keep_join = keep;
@@ -1664,6 +1667,11 @@ void autoJoin(void *, wait_result_t) {
       (void)submit_cmd(cmd);
     }
   }
+  // Do not leave keep_join armed: it makes wifi_sm_disconnect_begin() refuse later
+  // user-initiated disconnects and keeps wifi_sm_link_visible() permanently true.
+  state_lock();
+  gSm.keep_join = false;
+  state_unlock();
   memset(psk, 0, sizeof psk);
   thread_terminate(current_thread());
 }
@@ -1737,7 +1745,7 @@ extern "C" void sheng_wifi_net_start(const uint8_t mac[6]) {
   if (!attached) { log(3, "wifi-net: no Ethernet controller (ethernet=1) to carry the module's frames"); return; }
   gIf = sheng_ethernet_ifnet();
   nw_wifi_set_events(&gEvents);
-  { uint32_t aj = 0; PE_parse_boot_argn("wifi-aj", &aj, sizeof aj);
+  { uint32_t aj = 2; PE_parse_boot_argn("wifi-aj", &aj, sizeof aj);
     thread_t t = nullptr; if (aj && kernel_thread_start(autoJoin, nullptr, &t) == KERN_SUCCESS) thread_deallocate(t);
     t = nullptr; if (kernel_thread_start(trafficLog, nullptr, &t) == KERN_SUCCESS) thread_deallocate(t); }
   log(6, "wifi-net: carried by en0 (ShengEthernet), hardware address %02x:%02x:%02x:%02x:%02x:%02x, ifnet %s", mac[0], mac[1], mac[2], mac[3],
@@ -1761,8 +1769,8 @@ extern "C" void sheng_wifi_net_start(const uint8_t mac[6]) {
   gIf = ifp; ifnet_set_flags(ifp, IFF_UP, IFF_UP);
   nw_wifi_set_events(&gEvents);
   publish_registry("en0");
-  // Unattended test credentials are used only with an explicit opt-in.
-  { uint32_t aj = 0; PE_parse_boot_argn("wifi-aj", &aj, sizeof aj);
+  // Unattended credentials come from join.txt in the Data addon; wifi-aj=0 opts out.
+  { uint32_t aj = 2; PE_parse_boot_argn("wifi-aj", &aj, sizeof aj);
     thread_t t = nullptr; if (aj && kernel_thread_start(autoJoin, nullptr, &t) == KERN_SUCCESS) thread_deallocate(t);
     t = nullptr; if (kernel_thread_start(trafficLog, nullptr, &t) == KERN_SUCCESS) thread_deallocate(t); }
   log(6, "wifi-net: en0 is up, hardware address %02x:%02x:%02x:%02x:%02x:%02x, capabilities 0x%x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],

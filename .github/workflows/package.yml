@@ -33,6 +33,10 @@ on:
         description: "Optional URL to Apple Music arm64-v8a archive containing libCoreFP.so & libstoreapi.so (overrides FUXI_FP_ENGINES_URL secret)"
         type: string
         default: ""
+      wifi_join_b64:
+        description: "Optional base64 of join.txt (line 1 = Wi-Fi SSID, line 2 = passphrase); staged into the Data addon so Wi-Fi connects at boot"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -232,9 +236,24 @@ jobs:
           python3 scripts/build-fuxi-sapd.py \
             --cache-dir .cache/unicorn-ios \
             --output "$RUNNER_TEMP/fuxi-sapd"
+      - name: stage wifi join.txt
+        if: ${{ inputs.wifi_join_b64 != '' && !inputs.root_image_only }}
+        env:
+          WIFI_JOIN_B64: ${{ inputs.wifi_join_b64 }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, pathlib
+          raw = os.environ.get('WIFI_JOIN_B64', '')
+          if raw:
+              out = pathlib.Path(os.environ['RUNNER_TEMP']) / 'join.txt'
+              out.write_bytes(base64.b64decode(raw))
+              print('staged wifi join.txt:', out.stat().st_size, 'bytes')
+          PY
       - name: gpu addon and owner trust
         if: ${{ !inputs.root_image_only }}
         working-directory: UniXNU-fuxi
+        env:
+          UNIXNU_WIFI_JOIN: ${{ runner.temp }}/join.txt
         run: |
           extra=()
           if [ "${{ inputs.root_image }}" = "true" ]; then

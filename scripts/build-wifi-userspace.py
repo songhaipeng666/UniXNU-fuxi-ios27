@@ -90,7 +90,9 @@ def main():
         (out / 'firmware' / name).write_bytes(data)
 
     join = os.environ.get('UNIXNU_WIFI_JOIN')
-    if join:
+    # The workflow always exports the path; only stage join.txt when the operator supplied one.
+    # Without this guard an env var pointing at a missing file aborts the whole packaging run.
+    if join and Path(join).is_file():
         (out / 'firmware/join.txt').write_bytes(Path(join).read_bytes())
 
     macos = args.target == 'macos27'
