@@ -1634,7 +1634,11 @@ void autoJoin(void *, wait_result_t) {
   gSm.keep_join = keep;
   state_unlock();
   log(6, "wifi-net: auto join of a network with a %zu byte name and a %zu byte key", sl, pl);
-  for (unsigned round = 0; round < 40; ++round) {
+  // fuxi: the firmware's first usable scan can land >3 min after en0 comes up
+  // (11d offload / wifid cold start). 40 x 3s exited before the AP list existed:
+  // every round logged "0 networks seen" while a later scan found 27 BSSes.
+  // 200 rounds x 3s = 10 min, still bounded; NW_STA_UP/NW_STA_AUTH skip work.
+  for (unsigned round = 0; round < 200; ++round) {
     IOSleep(3000);
     log_busy();
     // wifi-aj=2 keeps joining beside the wireless daemon: an unattended run needs the network before that daemon can join one.
