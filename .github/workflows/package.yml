@@ -65,7 +65,14 @@ jobs:
           path: uefi-fuxi
           submodules: recursive
       - name: tools
+        timeout-minutes: 60
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          HOMEBREW_NO_ANALYTICS: 1
+          HOMEBREW_NO_ENV_HINTS: 1
         run: |
+          set -x
           if [ "${{ inputs.root_image_only }}" = "true" ]; then
             brew install blacktop/tap/ipsw
             for t in aea hdiutil ipsw; do
@@ -80,7 +87,6 @@ jobs:
               echo "$(brew --prefix)/opt/bison/bin"
             } >> "$GITHUB_PATH"
             export PATH="$HOME/.cargo/bin:$(brew --prefix)/opt/llvm/bin:$(brew --prefix)/opt/lld/bin:$(brew --prefix)/opt/bison/bin:$PATH"
-            rustup toolchain install 1.98.0 --profile minimal --component rust-src
             ok=1
             for t in clang xcodebuild make git ninja cmake dtc fdtget fdtput aea compression_tool \
                      mformat mcopy ipsw openssl glslangValidator bison cargo; do
@@ -92,6 +98,13 @@ jobs:
             [ -f $(brew --prefix)/opt/openssl@3/include/openssl/evp.h ] || { echo "missing openssl@3 headers"; ok=0; }
             [ "$ok" = 1 ]
           fi
+      - name: rust toolchain
+        if: ${{ !inputs.root_image_only }}
+        timeout-minutes: 20
+        run: |
+          set -x
+          rustup toolchain install 1.98.0 --profile minimal --component rust-src
+          rustup default 1.98.0
       - name: platform seed
         if: ${{ !inputs.root_image_only }}
         env:
