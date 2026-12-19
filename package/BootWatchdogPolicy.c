@@ -17,7 +17,14 @@ static const char policy_head[] =
 static const char policy_watchdogd[] = "<key>com.apple.watchdogd</key><true/>";
 static const char policy_tail[] = "</dict></plist>\n";
 static const char lite_jobs[] =
- "com.apple.locationd,com.apple.CommCenter,"
+ "com.apple.locationd,"
+#ifndef FUXI_CELLULAR_BRINGUP
+ /* No X70 baseband stack is compiled in: keep the heavy first-boot daemon disabled
+  * exactly as before. The cellular build defines FUXI_CELLULAR_BRINGUP so launchd
+  * starts com.apple.CommCenter, which drives the QMI/QRTR bridge and pdp_ip.
+  * Compile-time gate = zero boot-arg cost (kernel_args are 4 B from the 1000 B cap). */
+ "com.apple.CommCenter,"
+#endif
  "com.apple.photoanalysisd,com.apple.mediaanalysisd,com.apple.mediastream.mstreamd,com.apple.icloud.searchpartyd,"
  "com.apple.findmy.findmybeaconingd,com.apple.familycircled,com.apple.financed,com.apple.softwareupdateservicesd,"
  "com.apple.ndoagent,com.apple.biomesyncd,com.apple.email.maild,com.apple.eyereliefd,"
