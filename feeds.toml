@@ -42,3 +42,12 @@ name = "QcomDwc3"
 kind = "refer"
 git = "https://github.com/UniXNU/QcomDwc3.git"
 commit = "f5edd26d8c539a4faff2c6de151ba4a3c8796bde"
+
+# Upstream X70 / SM8550 MPSS baseband (iOS 27 24A446), from breezeczz/unixnu-xigua.
+# Reference source only: NOT in board.toml [components].include until the board
+# transport, ADT nodes, firmware and CommCenter policy are in place. See docs/cellular-upstream-plan.md.
+[[source]]
+name = "QcomSdx70Baseband"
+kind = "refer"
+git = "https://github.com/UniXNU/QcomSdx70Baseband.git"
+commit = "d9af5fa67daa0610aaed5bac454368c83d170ce0"
