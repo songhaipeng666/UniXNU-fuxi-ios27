@@ -147,9 +147,20 @@ jobs:
               brew link --overwrite "$f" || true
             fi
           done
+      - name: tools intel bottles (prebuilt x86_64 Sequoia)
+        if: ${{ !inputs.root_image_only }}
+        timeout-minutes: 45
+        run: |
+          set -x
+          date -u
+          for f in readline zstd z3 python@3.15 openssl@3 pkgconf ninja cmake shaderc rustup lld llvm; do
+            brew uninstall --ignore-dependencies --force "$f" >/dev/null 2>&1 || true
+          done
+          python3 UniXNU-fuxi/.github/scripts/fuxi-intel-bottles.py             --out "$RUNNER_TEMP/fuxi-bottles" --install
+          date -u
       - name: tools build essentials
         if: ${{ !inputs.root_image_only }}
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: |
           set -x
           date -u
@@ -169,7 +180,7 @@ jobs:
           date -u
       - name: tools shader stack
         if: ${{ !inputs.root_image_only }}
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           set -x
           date -u
@@ -179,7 +190,7 @@ jobs:
           date -u
       - name: tools crypto rustup ipsw
         if: ${{ !inputs.root_image_only }}
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: |
           set -x
           date -u
