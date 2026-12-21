@@ -158,6 +158,12 @@ jobs:
           done
           python3 UniXNU-fuxi/.github/scripts/fuxi-intel-bottles.py             --out "$RUNNER_TEMP/fuxi-bottles" --install
           date -u
+      - name: tools verify python ssl
+        if: ${{ !inputs.root_image_only }}
+        timeout-minutes: 5
+        run: |
+          set -x
+          python3 -c 'import ssl, urllib.request; print(ssl.OPENSSL_VERSION); urllib.request.urlopen("https://rdawebb.github.io/brewery-bottles/index.json", timeout=30).read(16)'
       - name: tools build essentials
         if: ${{ !inputs.root_image_only }}
         timeout-minutes: 25
