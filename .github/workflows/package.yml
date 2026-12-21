@@ -153,7 +153,7 @@ jobs:
         run: |
           set -x
           date -u
-          for f in readline zstd z3 python@3.15 openssl@3 pkgconf ninja cmake shaderc rustup lld llvm; do
+          for f in readline zstd z3 python@3.15 pkgconf ninja cmake shaderc rustup lld llvm; do
             brew uninstall --ignore-dependencies --force "$f" >/dev/null 2>&1 || true
           done
           python3 UniXNU-fuxi/.github/scripts/fuxi-intel-bottles.py             --out "$RUNNER_TEMP/fuxi-bottles" --install

@@ -33,8 +33,8 @@ GHCR_ANON_BEARER = "Bearer QQ=="  # GitHub Packages anonymous read marker
 
 # Dependencies before dependents (only names present in --only are used).
 TOPO = [
-    "ncurses", "readline", "libffi", "xz", "zstd", "z3", "python@3.15",
-    "openssl@3", "pkgconf", "ninja", "cmake", "shaderc", "rustup", "lld",
+    "openssl@3", "ncurses", "readline", "libffi", "xz", "zstd", "z3",
+    "python@3.15", "pkgconf", "ninja", "cmake", "shaderc", "rustup", "lld",
     "llvm",
 ]
 
@@ -139,7 +139,10 @@ def main():
     if args.install and not args.dry_run:
         for path in paths:
             print("Installing local bottle:", os.path.basename(path), flush=True)
-            subprocess.check_call(["brew", "install", path])
+            # --ignore-dependencies prevents brew from resolving runtime/build
+            # dependencies against homebrew-core API and silently falling back
+            # to compiling cmake/lz4/xz/z3 from source on this Tier-3 platform.
+            subprocess.check_call(["brew", "install", "--ignore-dependencies", path])
     print("DONE: %d Intel Sequoia bottles ready" % len(paths), flush=True)
     return 0
 
