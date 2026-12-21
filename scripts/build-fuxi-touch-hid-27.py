@@ -309,6 +309,7 @@ def main():
     # Compile HidInputProbe, FuxiTouchProbe, FuxiFtsTouch, QcomGeniSpi, and QcomRpmh.
     touch_inc = ['-I', pkg, '-I', fts_refer, '-I', geni_spi_dir]
     compile_from_record(cxx_rec, pkg / 'HidInputProbe.cpp', OUT / 'HidInputProbe.o', extra=['-I', pkg], is_cpp=True)
+    compile_from_record(cxx_rec, pkg / 'FuxiCarPlayProbe.cpp', OUT / 'FuxiCarPlayProbe.o', extra=['-I', pkg], is_cpp=True)
     compile_from_record(cxx_rec, pkg / 'FuxiTouchProbe.cpp', OUT / 'FuxiTouchProbe.o', extra=touch_inc, is_cpp=True)
     compile_from_record(cxx_rec, pkg / 'FuxiButtonProbe.cpp', OUT / 'FuxiButtonProbe.o', extra=['-I', pkg], is_cpp=True)
     compile_from_record(cxx_rec, pkg / 'FuxiHapticsProbe.cpp', OUT / 'FuxiHapticsProbe.o', extra=['-I', pkg], is_cpp=True)
@@ -437,6 +438,7 @@ def main():
         btn_late,
         *hid_event_bind_objs,
         OUT / 'HidInputProbe.o',
+        OUT / 'FuxiCarPlayProbe.o',
         OUT / 'FuxiTouchProbe.o',
         OUT / 'FuxiButtonProbe.o',
         OUT / 'FuxiHapticsProbe.o',

@@ -32,6 +32,7 @@ extern "C" void sheng_audio_probe(void);  // AudioProbe.cpp, default audio=1 (si
 extern "C" void fuxi_camera_probe(void);  // FuxiCameraProbe.cpp, default camera=1 (AppleCamera IOService; camera=0 disables)
 extern "C" void fuxi_usb_probe(void);     // UsbProbe.cpp, boot-arg usb=1 (native AppleUSBXDCI device stack)
 extern "C" void sheng_video_probe(void);  // VideoProbe.cpp, default sheng-video=1: QcomIris VPU + VideoToolbox paravirt (sheng-video=0 disables)
+extern "C" void fuxi_carplay_probe(void); // FuxiCarPlayProbe.cpp, boot-arg carplay=1/2 (minimal prototype)
 extern "C" void fuxi_cpufreq_wake(void);  // CpuFreqProbe.cpp: wake governor out of idlePoll immediately on input
 extern "C" void fuxi_gpu_dcvs_wake(void); // GpuPowerProbe.cpp: wake GPU DCVS out of idlePoll immediately on touch
 
@@ -202,6 +203,7 @@ void native_hid_input_probe(void) {
     fuxi_camera_probe();     // Native AppleCamera IOService for ISP.mediacapture HAL (default camera=1; camera=0 disables)
     fuxi_usb_probe();        // SM8550 DWC3 + AppleUSBXDCI native USB device stack (boot-arg usb=1), see UsbProbe.cpp
     sheng_video_probe();     // SM8550 iris VPU (QcomIris) + VideoToolbox paravirtualized codecs; late, after the GPU addon
+    fuxi_carplay_probe();    // CarPlay minimal prototype (boot-arg carplay=1 diag / carplay=2 mux probe)
     native_hid_load_status = OSKextLoadKextWithIdentifier("com.apple.iokit.IOHIDFamily");
     if (!native_hid_load_status)
         native_hid_matching_load_status = OSKext::loadKextWithIdentifier("com.apple.iokit.IOHIDEventDriver",
