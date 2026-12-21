@@ -54,9 +54,6 @@ jobs:
       HOMEBREW_NO_INSTALL_CLEANUP: 1
       HOMEBREW_NO_ANALYTICS: 1
       HOMEBREW_NO_ENV_HINTS: 1
-      HOMEBREW_NO_BOTTLE_SOURCE_FALLBACK: 1
-      HOMEBREW_CURL_SPEED_LIMIT: 1024
-      HOMEBREW_CURL_SPEED_TIME: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,7 +75,9 @@ jobs:
         run: |
           set -x
           date -u
-          brew install blacktop/tap/ipsw
+          for f in blacktop/tap/ipsw; do
+            brew list --versions "$f" >/dev/null 2>&1 || brew install "$f"
+          done
           for t in aea hdiutil ipsw; do
             command -v "$t" >/dev/null || { echo "missing tool: $t"; exit 1; }
           done
@@ -95,13 +94,68 @@ jobs:
             echo "$(brew --prefix)/opt/lld/bin"
             echo "$(brew --prefix)/opt/bison/bin"
           } >> "$GITHUB_PATH"
+      - name: tools restore brew cache
+        if: ${{ !inputs.root_image_only }}
+        timeout-minutes: 15
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/Cellar/llvm
+            /usr/local/Cellar/lld
+            /usr/local/Cellar/cmake
+            /usr/local/Cellar/ninja
+            /usr/local/Cellar/mtools
+            /usr/local/Cellar/pkgconf
+            /usr/local/Cellar/bison
+            /usr/local/Cellar/dtc
+            /usr/local/Cellar/glslang
+            /usr/local/Cellar/shaderc
+            /usr/local/Cellar/spirv-tools
+            /usr/local/Cellar/openssl@3
+            /usr/local/Cellar/rustup
+            /usr/local/Cellar/python@3.15
+            /usr/local/Cellar/zstd
+            /usr/local/Cellar/z3
+            /usr/local/Cellar/ipsw
+            /usr/local/opt/llvm
+            /usr/local/opt/lld
+            /usr/local/opt/cmake
+            /usr/local/opt/ninja
+            /usr/local/opt/mtools
+            /usr/local/opt/pkgconf
+            /usr/local/opt/bison
+            /usr/local/opt/dtc
+            /usr/local/opt/glslang
+            /usr/local/opt/shaderc
+            /usr/local/opt/spirv-tools
+            /usr/local/opt/openssl@3
+            /usr/local/opt/rustup
+            /usr/local/opt/python@3.15
+            /usr/local/opt/zstd
+            /usr/local/opt/z3
+            /usr/local/opt/ipsw
+          key: fuxi-intel-brew-final
+          restore-keys: |
+            fuxi-intel-brew-
+      - name: tools link restored kegs
+        if: ${{ !inputs.root_image_only }}
+        timeout-minutes: 5
+        run: |
+          set -x
+          for f in cmake ninja mtools pkgconf bison dtc python@3.15 zstd z3 openssl@3 rustup; do
+            if brew list --versions "$f" >/dev/null 2>&1; then
+              brew link --overwrite "$f" || true
+            fi
+          done
       - name: tools build essentials
         if: ${{ !inputs.root_image_only }}
         timeout-minutes: 15
         run: |
           set -x
           date -u
-          brew install cmake ninja dtc mtools pkgconf bison
+          for f in cmake ninja dtc mtools pkgconf bison; do
+            brew list --versions "$f" >/dev/null 2>&1 || brew install "$f"
+          done
           date -u
       - name: tools llvm and lld
         if: ${{ !inputs.root_image_only }}
@@ -109,7 +163,9 @@ jobs:
         run: |
           set -x
           date -u
-          brew install llvm lld
+          for f in llvm lld; do
+            brew list --versions "$f" >/dev/null 2>&1 || brew install "$f"
+          done
           date -u
       - name: tools shader stack
         if: ${{ !inputs.root_image_only }}
@@ -117,7 +173,9 @@ jobs:
         run: |
           set -x
           date -u
-          brew install glslang shaderc spirv-tools
+          for f in glslang shaderc spirv-tools; do
+            brew list --versions "$f" >/dev/null 2>&1 || brew install "$f"
+          done
           date -u
       - name: tools crypto rustup ipsw
         if: ${{ !inputs.root_image_only }}
@@ -125,7 +183,9 @@ jobs:
         run: |
           set -x
           date -u
-          brew install openssl@3 rustup blacktop/tap/ipsw
+          for f in openssl@3 rustup blacktop/tap/ipsw; do
+            brew list --versions "$f" >/dev/null 2>&1 || brew install "$f"
+          done
           date -u
       - name: tools verify
         if: ${{ !inputs.root_image_only }}

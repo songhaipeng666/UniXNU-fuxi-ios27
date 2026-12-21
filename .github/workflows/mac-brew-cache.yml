@@ -1,0 +1,157 @@
+name: mac-brew-cache
+
+# One-off warm-up for macos-15-intel: Homebrew stopped publishing x86_64 macOS
+# bottles in Sept 2026, so brew install llvm/cmake/... from source (llvm alone
+# takes 3-5 h). Dispatch stages in order (deps -> llvm -> rest); each stage
+# restores the most recent cache and appends its kegs to a new cache entry.
+# Once `fuxi-intel-brew-*` is warm, package.yml restores it and brew is a no-op.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Cumulative build stage"
+        type: choice
+        options: ["deps", "llvm", "rest", "all"]
+        default: "deps"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brew-cache-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cache:
+    runs-on: macos-15-intel
+    timeout-minutes: 360
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ANALYTICS: 1
+      HOMEBREW_NO_ENV_HINTS: 1
+      HOMEBREW_MAKE_JOBS: 4
+    steps:
+      - name: restore cached kegs
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/Cellar/llvm
+            /usr/local/Cellar/lld
+            /usr/local/Cellar/cmake
+            /usr/local/Cellar/ninja
+            /usr/local/Cellar/mtools
+            /usr/local/Cellar/pkgconf
+            /usr/local/Cellar/bison
+            /usr/local/Cellar/dtc
+            /usr/local/Cellar/glslang
+            /usr/local/Cellar/shaderc
+            /usr/local/Cellar/spirv-tools
+            /usr/local/Cellar/openssl@3
+            /usr/local/Cellar/rustup
+            /usr/local/Cellar/python@3.15
+            /usr/local/Cellar/zstd
+            /usr/local/Cellar/z3
+            /usr/local/Cellar/ipsw
+            /usr/local/opt/llvm
+            /usr/local/opt/lld
+            /usr/local/opt/cmake
+            /usr/local/opt/ninja
+            /usr/local/opt/mtools
+            /usr/local/opt/pkgconf
+            /usr/local/opt/bison
+            /usr/local/opt/dtc
+            /usr/local/opt/glslang
+            /usr/local/opt/shaderc
+            /usr/local/opt/spirv-tools
+            /usr/local/opt/openssl@3
+            /usr/local/opt/rustup
+            /usr/local/opt/python@3.15
+            /usr/local/opt/zstd
+            /usr/local/opt/z3
+            /usr/local/opt/ipsw
+          key: fuxi-intel-brew-final
+          restore-keys: |
+            fuxi-intel-brew-
+      - name: relink restored kegs
+        if: steps.restore.outputs.cache-hit != ''
+        timeout-minutes: 10
+        run: |
+          set -x
+          for f in cmake ninja mtools pkgconf bison dtc python@3.15 zstd z3 openssl@3 rustup; do
+            if brew list --versions "$f" >/dev/null 2>&1; then
+              brew link --overwrite "$f" || true
+            fi
+          done
+          brew --version
+      - name: stage deps
+        if: ${{ inputs.stage == 'deps' || inputs.stage == 'all' }}
+        timeout-minutes: 180
+        run: |
+          set -x
+          date -u
+          brew install bison dtc
+          brew install --build-from-source pkgconf zstd z3
+          brew install --build-from-source python@3.15
+          brew install --build-from-source cmake ninja mtools
+          date -u
+      - name: stage llvm
+        if: ${{ inputs.stage == 'llvm' || inputs.stage == 'all' }}
+        timeout-minutes: 350
+        run: |
+          set -x
+          date -u
+          brew install --build-from-source llvm
+          date -u
+      - name: stage rest
+        if: ${{ inputs.stage == 'rest' || inputs.stage == 'all' }}
+        timeout-minutes: 180
+        run: |
+          set -x
+          date -u
+          brew install --build-from-source lld glslang shaderc spirv-tools openssl@3 rustup
+          brew tap blacktop/tap
+          brew install --build-from-source blacktop/tap/ipsw || true
+          date -u
+      - name: save cached kegs
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /usr/local/Cellar/llvm
+            /usr/local/Cellar/lld
+            /usr/local/Cellar/cmake
+            /usr/local/Cellar/ninja
+            /usr/local/Cellar/mtools
+            /usr/local/Cellar/pkgconf
+            /usr/local/Cellar/bison
+            /usr/local/Cellar/dtc
+            /usr/local/Cellar/glslang
+            /usr/local/Cellar/shaderc
+            /usr/local/Cellar/spirv-tools
+            /usr/local/Cellar/openssl@3
+            /usr/local/Cellar/rustup
+            /usr/local/Cellar/python@3.15
+            /usr/local/Cellar/zstd
+            /usr/local/Cellar/z3
+            /usr/local/Cellar/ipsw
+            /usr/local/opt/llvm
+            /usr/local/opt/lld
+            /usr/local/opt/cmake
+            /usr/local/opt/ninja
+            /usr/local/opt/mtools
+            /usr/local/opt/pkgconf
+            /usr/local/opt/bison
+            /usr/local/opt/dtc
+            /usr/local/opt/glslang
+            /usr/local/opt/shaderc
+            /usr/local/opt/spirv-tools
+            /usr/local/opt/openssl@3
+            /usr/local/opt/rustup
+            /usr/local/opt/python@3.15
+            /usr/local/opt/zstd
+            /usr/local/opt/z3
+            /usr/local/opt/ipsw
+          key: fuxi-intel-brew-${{ inputs.stage }}-${{ github.run_id }}
