@@ -501,6 +501,20 @@ jobs:
           if len(cmdline) >= 1000:
               raise SystemExit(f'kernel_args too long with usb_debug: {len(cmdline)} >= 1000')
           PY
+      - name: enable armv8.2 CAS atomics for XNU
+        if: ${{ !inputs.root_image_only }}
+        run: |
+          cfg="UniXNU/out/fuxi/${{ inputs.os }}/fuxi/.config"
+          python3 - "$cfg" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, encoding='utf-8').read()
+          assert 'CONFIG_XNU_EXTRA_CFLAGS="' in s, p
+          if '-D__ARM_ARCH_8_2__=1' not in s:
+              s = s.replace('CONFIG_XNU_EXTRA_CFLAGS="', 'CONFIG_XNU_EXTRA_CFLAGS="-D__ARM_ARCH_8_2__=1 ', 1)
+              open(p, 'w', encoding='utf-8').write(s)
+          print([l for l in s.splitlines() if l.startswith('CONFIG_XNU_EXTRA_CFLAGS=')][0])
+          PY
       - name: package
         if: ${{ !inputs.root_image_only }}
         working-directory: UniXNU-fuxi
