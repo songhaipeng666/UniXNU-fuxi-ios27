@@ -504,7 +504,7 @@ jobs:
       - name: enable armv8.2 CAS atomics for XNU
         if: ${{ !inputs.root_image_only }}
         run: |
-          cfg="UniXNU/out/fuxi/${{ inputs.os }}/fuxi/.config"
+          cfg="configs/fuxi_defconfig"
           python3 - "$cfg" <<'PY'
           import sys
           p = sys.argv[1]
