@@ -42,21 +42,25 @@ INTELBREW_RELEASE = "https://api.github.com/repos/d4rkwyng/intelbrew-core/releas
 TOPO = [
     "openssl@3", "openssl@4", "mpdecimal", "sqlite", "xz", "lz4",
     "ncurses", "readline", "libffi", "zstd", "z3",
-    "python@3.15", "pkgconf", "ninja", "cmake", "shaderc", "rustup", "lld",
+    "python@3.15", "pkgconf", "ninja", "cmake", "shaderc", "rustup",
     "llvm",
 ]
 
 # Formulae required by .github/workflows/package.yml that brewery covers.
+# lld is intentionally NOT here: brewery's lld 23.1.7 does not match its
+# llvm 23.1.8 and EDK II CLANGPDB rejects the mismatch at the very end of
+# the build. Intelbrew's lld 23.1.8 (same llvmorg-23.1.8 tag) is used instead.
 WORKFLOW_CORE = [
     "openssl@3", "openssl@4", "mpdecimal", "sqlite", "xz", "lz4",
     "python@3.15", "z3", "readline", "zstd", "cmake", "ninja", "pkgconf",
-    "shaderc", "rustup", "lld", "llvm",
+    "shaderc", "rustup", "llvm",
 ]
 
 # Small remaining formulae that brewery does not cover but Intelbrew publishes
 # as Intel Sonoma bottles (macOS 15 pours Sonoma x86_64 bottles fine).
-INTELBREW_TOPO = ["mtools", "spirv-tools", "glslang"]
-INTELBREW_DEFAULT = ",".join(INTELBREW_TOPO)
+# lld 23.1.8 must match llvm 23.1.8 for EDK II CLANGPDB.
+INTELBREW_TOPO = ["lld", "mtools", "spirv-tools", "glslang"]
+INTELBREW_DEFAULT = "lld"
 
 
 def formula_path(name):
@@ -114,6 +118,26 @@ def fetch(url, dest=None, tries=4, timeout=300, auth=True):
                   flush=True)
             time.sleep(2 + 2 * attempt)
     raise RuntimeError("download failed: %s (%s)" % (url, last))
+
+
+def check_clangpdb():
+    """Mirror unixnu.util.clang_bin/validate_clang_bin so mismatch fails in tools."""
+    import shutil
+    llvm_lib = shutil.which('llvm-lib')
+    lld_link = shutil.which('lld-link')
+    if not llvm_lib or not lld_link:
+        raise RuntimeError('CLANGPDB tools missing on PATH: llvm-lib=%s lld-link=%s'
+                           % (llvm_lib, lld_link))
+    clang = os.path.join(os.path.dirname(os.path.realpath(llvm_lib)), 'clang')
+    versions = []
+    for binary in (clang, lld_link):
+        out = subprocess.check_output([binary, '--version'], text=True)
+        m = re.search(r'\b(\d+\.\d+\.\d+)\b', out)
+        versions.append(m.group(1) if m else '')
+    print('CLANGPDB version check: clang %s, lld-link %s' % tuple(versions), flush=True)
+    if not versions[0] or versions[0] != versions[1]:
+        raise RuntimeError('CLANGPDB requires matching LLVM and LLD releases '
+                           '(clang %s, LLD %s)' % tuple(versions))
 
 
 def main():
@@ -220,6 +244,7 @@ def main():
             "urllib.request.urlopen('https://rdawebb.github.io/brewery-bottles/index.json', timeout=30).read(16); "
             "print('python https: OK', flush=True)"
         ])
+        check_clangpdb()
     print("DONE: %d prebuilt Intel bottles ready" % len(paths), flush=True)
     return 0
 
