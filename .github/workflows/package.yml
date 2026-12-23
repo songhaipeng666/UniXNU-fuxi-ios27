@@ -503,6 +503,7 @@ jobs:
           PY
       - name: enable armv8.2 CAS atomics for XNU
         if: ${{ !inputs.root_image_only }}
+        working-directory: UniXNU-fuxi
         run: |
           cfg="configs/fuxi_defconfig"
           python3 - "$cfg" <<'PY'
