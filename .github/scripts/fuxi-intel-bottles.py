@@ -69,21 +69,62 @@ def formula_path(name):
         name[0] + "/" + name + ".rb"
 
 
+def probe(url, timeout=30):
+    """Lightweight HEAD check on a release asset; does not use GitHub API quota."""
+    req = urllib.request.Request(url, method="HEAD",
+                                 headers={"User-Agent": "fuxi-intel-bottles/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return 200 <= r.status < 400
+    except urllib.error.HTTPError as e:
+        # Some CDNs reject HEAD; treat non-404 as "possibly present" so a GET
+        # (with sha256 verification) can still decide.
+        return e.code not in (404, 410)
+    except Exception:
+        return False
+
+
 def intelbrew_bottle(name):
-    """Resolve (url, sha256, tag, version) from an Intelbrew-core formula."""
+    """Resolve (url, sha256, tag, version) from an Intelbrew-core formula.
+
+    The formula's root_url already encodes the release download prefix and
+    `rebuild` encodes the `.bottle.N` suffix. Deriving the asset URL avoids the
+    unauthenticated api.github.com release lookup (60 req/h per shared runner
+    IP, frequently 403 rate limit exceeded).
+    """
     text = fetch(INTELBREW_RAW + "/" + formula_path(name), auth=False).decode("utf-8", "replace")
     root = re.search(r'root_url "([^"]+)"', text)
     sha = re.search(r'sha256 cellar: ([^,]+), sonoma: "([0-9a-f]{64})"', text)
     if not root or not sha:
         raise RuntimeError("no Intelbrew sonoma bottle in formula: " + name)
     tag = root.group(1).rsplit("/", 1)[-1]
-    rel = json.loads(fetch(INTELBREW_RELEASE + "/" + tag, auth=False).decode("utf-8"))
+    assert tag.startswith(name + "-"), (tag, name)
+    version = tag[len(name) + 1:]
+    rb = re.search(r'^\s*rebuild\s+(\d+)\s*$', text, re.M)
+    n = int(rb.group(1)) if rb else 0
+    base = root.group(1).rstrip("/") + "/" + name + "-" + version + ".sonoma.bottle"
+    candidates = []
+    if n:
+        candidates.append("%s.%d.tar.gz" % (base, n))
+    candidates.append(base + ".tar.gz")
+    candidates.extend("%s.%d.tar.gz" % (base, i) for i in range(4) if i != n)
+    for url in candidates:
+        if probe(url):
+            return url, sha.group(2), "sonoma", version
+
+    # Fallback: authenticated release API (GITHUB_TOKEN if provided by workflow).
+    hdrs = {"User-Agent": "fuxi-intel-bottles/1.0"}
+    if os.environ.get("GITHUB_TOKEN"):
+        hdrs["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
+    print("  derived bottle URLs missed, falling back to release API: " + tag,
+          flush=True)
+    req = urllib.request.Request(INTELBREW_RELEASE + "/" + tag, headers=hdrs)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        rel = json.loads(r.read())
     assets = [a["browser_download_url"] for a in rel.get("assets", [])
               if ".sonoma.bottle" in a["name"] and a["name"].endswith(".tar.gz")]
     if not assets:
         raise RuntimeError("no bottle asset in Intelbrew release tag: " + tag)
-    assert tag.startswith(name + "-"), (tag, name)
-    version = tag[len(name) + 1:]
     return assets[0], sha.group(2), "sonoma", version
 
 

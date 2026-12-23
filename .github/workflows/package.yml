@@ -150,6 +150,8 @@ jobs:
       - name: tools intel bottles (prebuilt x86_64 Sequoia)
         if: ${{ !inputs.root_image_only }}
         timeout-minutes: 45
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -x
           date -u
