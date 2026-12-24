@@ -423,6 +423,7 @@ def compile_from_record(rec, src, dst, extra=()):
         '-mgeneral-regs-only',
         '-I', str(ROOT / '.cache/xnu-work/osfmk'),
         *[str(x) for x in extra],
+        '-Os',
     ]
     run(cmd, cwd=rec['directory'])
 

@@ -110,6 +110,7 @@ def compile_flags(record: dict) -> tuple[list[str], Path]:
             continue
         flags.append(a)
         i += 1
+    flags.append('-Os')
     return flags, cwd
 
 

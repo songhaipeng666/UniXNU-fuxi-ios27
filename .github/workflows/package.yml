@@ -542,6 +542,19 @@ jobs:
                   s = s.replace(needle, needle + ' -D__ARM_ARCH_8_2__=1', 1)
                   fref.write_text(s, encoding='utf-8')
                   print('patched fileset reference CFLAGS_EXTRA for armv8.2 CAS')
+          # Report the exact prelink overshoot instead of a bare collision error.
+          layout = Path('UniXNU/kits/XnuPrelink/fileset_layout.py')
+          if layout.is_file():
+              s = layout.read_text(encoding='utf-8')
+              old = ("        if code_end > self.roots['__DATA']['va']:\n"
+                     "            raise ValueError('Native code would collide with collection data')")
+              new = ("        if code_end > self.roots['__DATA']['va']:\n"
+                     "            data_va = self.roots['__DATA']['va']\n"
+                     "            raise ValueError('Native code would collide with collection data: "
+                     "code_end %#x > __DATA %#x, overshoot %#x bytes' % (code_end, data_va, code_end - data_va))")
+              if old in s and 'overshoot' not in s:
+                  layout.write_text(s.replace(old, new, 1), encoding='utf-8')
+                  print('patched fileset_layout collision diagnostic')
           cfg = Path('UniXNU-fuxi/configs/fuxi_defconfig')
           s = cfg.read_text(encoding='utf-8')
           if '-Wno-unknown-warning-option' not in s:
