@@ -531,7 +531,7 @@ jobs:
                   p.write_text(s.replace("'-Werror'", "'-Werror', '-Wno-unknown-warning-option'"), encoding='utf-8')
                   patched.append(p.name)
           print('patched scripts:', ', '.join(patched))
-          cfg = Path('configs/fuxi_defconfig')
+          cfg = Path('UniXNU-fuxi/configs/fuxi_defconfig')
           s = cfg.read_text(encoding='utf-8')
           if '-Wno-unknown-warning-option' not in s:
               s = s.replace('CONFIG_XNU_EXTRA_CFLAGS="', 'CONFIG_XNU_EXTRA_CFLAGS="-Wno-unknown-warning-option ', 1)
