@@ -525,11 +525,12 @@ jobs:
           from pathlib import Path
           flag = '-Wno-unnecessary-virtual-specifier'
           patched = []
-          for p in sorted(Path('UniXNU/scripts').glob('*.py')):
-              s = p.read_text(encoding='utf-8')
-              if flag in s and "'-Werror'" in s and '-Wno-unknown-warning-option' not in s:
-                  p.write_text(s.replace("'-Werror'", "'-Werror', '-Wno-unknown-warning-option'"), encoding='utf-8')
-                  patched.append(p.name)
+          for root in ('UniXNU/scripts', 'UniXNU-fuxi/scripts'):
+              for p in sorted(Path(root).glob('*.py')):
+                  s = p.read_text(encoding='utf-8')
+                  if flag in s:
+                      p.write_text(s.replace(flag, '-Wno-unknown-warning-option'), encoding='utf-8')
+                      patched.append(str(p))
           print('patched scripts:', ', '.join(patched))
           cfg = Path('UniXNU-fuxi/configs/fuxi_defconfig')
           s = cfg.read_text(encoding='utf-8')
