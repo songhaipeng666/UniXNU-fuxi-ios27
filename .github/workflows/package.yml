@@ -532,6 +532,16 @@ jobs:
                       p.write_text(s.replace(flag, '-Wno-unknown-warning-option'), encoding='utf-8')
                       patched.append(str(p))
           print('patched scripts:', ', '.join(patched))
+          # The fileset reference LTO build passes its own CFLAGS_EXTRA and
+          # never reads fuxi_defconfig; enable armv8.2 CAS there too.
+          fref = Path('UniXNU/scripts/build-fileset-release-reference.py')
+          if fref.is_file():
+              s = fref.read_text(encoding='utf-8')
+              needle = "flags = '-Wno-reserved-identifier"
+              if needle in s and '-D__ARM_ARCH_8_2__=1' not in s:
+                  s = s.replace(needle, needle + ' -D__ARM_ARCH_8_2__=1', 1)
+                  fref.write_text(s, encoding='utf-8')
+                  print('patched fileset reference CFLAGS_EXTRA for armv8.2 CAS')
           cfg = Path('UniXNU-fuxi/configs/fuxi_defconfig')
           s = cfg.read_text(encoding='utf-8')
           if '-Wno-unknown-warning-option' not in s:
